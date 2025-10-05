@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logistics Order Process Navigator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #e5e7eb; 
+        }
+        /* Flow Step Styling - Enhanced Visuals */
+        .flow-step {
+            position: relative;
+            padding-left: 2.5rem;
+            padding-top: 0.5rem;
+        }
+        .flow-step::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0.8rem;
+            width: 1.25rem;
+            height: 1.25rem;
+            border-radius: 50%;
+            background-color: var(--step-color, #4f46e5); 
+            z-index: 10;
+            border: 4px solid #fff;
+            box-shadow: 0 0 0 2px #9ca3af;
+        }
+        .flow-step:not(:last-child)::after {
+            content: '';
+            position: absolute;
+            left: 0.625rem;
+            top: 2rem;
+            height: calc(100% - 2rem);
+            width: 3px;
+            background-color: #d1d5db; 
+            z-index: 5;
+        }
+        /* Modal is fixed and full screen */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(17, 24, 39, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.3s ease;
+        }
+        /* Custom Button Style for actions - More depth */
+        .action-btn {
+            box-shadow: 0 12px 20px -5px rgba(0, 0, 0, 0.2), 0 6px 10px -6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            font-weight: 700;
+            letter-spacing: 0.025em; 
+        }
+        .action-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 18px 25px -7px rgba(0, 0, 0, 0.3), 0 10px 15px -8px rgba(0, 0, 0, 0.15);
+        }
+        /* Ensures modal content scrolls on small screens */
+        .modal-content-area {
+            max-height: 80vh;
+            overflow-y: auto;
+            text-align: left;
+        }
+
+        /* Custom MRF Guide Step Styling - Bolder Look */
+        .mrf-step-card {
+            border-left-width: 6px;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            transition: transform 0.2s ease;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
+        }
+        .mrf-step-card:hover {
+            transform: translateY(-2px);
+            background-color: #fafafc;
+        }
+        /* Navigation Button Styling for Step Footer */
+        .nav-btn {
+            padding: 0.75rem 1.5rem;
+            font-weight: 600;
+            border-radius: 0.75rem;
+            transition: background-color 0.2s, transform 0.2s;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+        /* Table for checklist data */
+        .checklist-table th, .checklist-table td {
+            padding: 0.5rem;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+        }
+        .checklist-table th {
+            background-color: #f3f4f6;
+            font-weight: 600;
+            color: #4b5563;
+        }
+        .checklist-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* CSS for shake animation on incorrect login */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-6px); }
+            20%, 40%, 60%, 80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            transform: translate3d(0, 0, 0);
+            backface-visibility: hidden;
+            perspective: 1000px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+    <!-- 1. LOGIN SCREEN OVERLAY (Z-index 2000 ensures it's on top of everything) -->
+    <div id="login-screen" class="fixed inset-0 flex items-center justify-center bg-gray-900 transition-opacity duration-700 z-[2000] p-4">
+        <div class="bg-white p-8 sm:p-12 rounded-3xl shadow-2xl w-full max-w-sm text-center transform scale-100 transition-all duration-500">
+            <h1 class="text-4xl font-extrabold text-indigo-700 mb-2">🔒 Access Required</h1>
+            <p class="text-gray-600 mb-8">Please enter the access code to continue.</p>
+
+            <input type="password" id="password-input" 
+                   class="w-full px-4 py-3 border border-gray-300 rounded-xl mb-4 text-center focus:outline-none focus:ring-4 focus:ring-indigo-200 text-lg font-mono tracking-widest" 
+                   placeholder="Enter Password" 
+                   onkeydown="if(event.key === 'Enter') handleLogin()">
+
+            <button onclick="handleLogin()" id="login-button" class="action-btn w-full px-6 py-3 bg-indigo-600 text-white font-extrabold text-lg rounded-xl hover:bg-indigo-700">
+                Login
+            </button>
+            
+            <p id="error-message" class="text-red-500 mt-4 opacity-0 transition-opacity duration-300 font-medium h-6">Error</p>
+        </div>
+    </div>
+
+    <!-- 2. MAIN APP CONTENT CONTAINER (Initially hidden and faded out) -->
+    <div id="app-content" class="min-h-screen flex items-center justify-center p-4 transition-opacity duration-700 opacity-0 hidden">
+
+        <!-- Main container uses max-w-4xl for responsiveness and p-6/sm:p-10 for fluid padding -->
+        <div id="container" class="bg-white p-6 sm:p-10 rounded-3xl shadow-2xl w-full max-w-4xl text-center transition-all duration-500 transform scale-100 border border-gray-200">
+            <h1 id="main-heading" class="text-3xl sm:text-4xl font-extrabold text-indigo-800 mb-8 transition-opacity duration-500">
+                Logistics Order Process Navigator 🚀
+            </h1>
+            
+            <!-- Main Question -->
+            <div id="initial-question" class="transition-opacity duration-500">
+                <p class="text-2xl text-gray-700 mb-10 font-medium">
+                    💰 **Determine Your Path:** What is the total estimated order value?
+                </p>
+                <!-- Grid automatically stacks on small screens (default grid-cols-1) and goes side-by-side on sm breakpoint -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <button onclick="showSubQuestion()" class="action-btn px-6 py-4 bg-indigo-600 text-white font-extrabold text-lg rounded-xl hover:bg-indigo-700">
+                        Small/Mid Orders (< 15,000,000 IQD)
+                    </button>
+                    <button onclick="showProcess('more')" class="action-btn px-6 py-4 bg-green-600 text-white font-extrabold text-lg rounded-xl hover:bg-green-700">
+                        Major Orders (≥ 15,000,000 IQD)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sub-Question for < 15M IQD -->
+            <div id="sub-question" class="hidden transition-opacity duration-500 opacity-0">
+                <button onclick="resetApp()" class="px-4 py-2 mb-8 bg-gray-200 text-gray-700 rounded-full hover:bg-gray-300 transition-colors flex items-center mx-auto sm:mx-0 font-medium">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 mr-1">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                    </svg>
+                    Back to Start
+                </button>
+                <p class="text-2xl text-gray-700 mb-10 font-medium">
+                    🎯 Okay, is it less than or more than **3,000,000 IQD**?
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <button onclick="showAssetQuestion('less_3m')" class="action-btn px-6 py-4 bg-blue-500 text-white font-extrabold text-lg rounded-xl hover:bg-blue-600">
+                        Under 3M IQD
+                    </button>
+                    <button onclick="showAssetQuestion('more_3m')" class="action-btn px-6 py-4 bg-purple-500 text-white font-extrabold text-lg rounded-xl hover:bg-purple-600">
+                        3M IQD or More
+                    </button>
+                </div>
+            </div>
+
+            <!-- Asset Question -->
+            <div id="asset-question" class="hidden transition-opacity duration-500 opacity-0">
+                <button onclick="goBackToSubQuestion()" class="px-4 py-2 mb-8 bg-gray-200 text-gray-700 rounded-full hover:bg-gray-300 transition-colors flex items-center mx-auto sm:mx-0 font-medium">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 mr-1">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                    </svg>
+                    Back to Value Check
+                </button>
+                <p class="text-2xl text-gray-700 mb-10 font-medium">
+                    📦 Final classification: Is the item considered a **Company Asset** or a standard **Expense**?
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <button onclick="showProcess(lastValue + '_asset')" class="action-btn px-6 py-4 bg-yellow-600 text-white font-extrabold text-lg rounded-xl hover:bg-yellow-700">
+                        ✅ Asset (Long-term value)
+                    </button>
+                    <button onclick="showProcess(lastValue + '_not_asset')" class="action-btn px-6 py-4 bg-red-500 text-white font-extrabold text-lg rounded-xl hover:bg-red-600">
+                        ❌ Not an Asset (Expense)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Process Details Container -->
+            <div id="process-container" class="hidden transition-opacity duration-500 opacity-0">
+                <button onclick="resetApp()" class="px-4 py-2 mb-8 bg-gray-200 text-gray-700 rounded-full hover:bg-gray-300 transition-colors flex items-center mx-auto sm:mx-0 font-medium">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 mr-1">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                    </svg>
+                    Start New Query
+                </button>
+                
+                <!-- This div holds the content, either the flow chart OR the MRF guide -->
+                <div id="process-details" class="text-left bg-gray-50 p-6 rounded-xl shadow-inner border border-gray-200"></div>
+                
+                <!-- Action Buttons for other documentation (uses sm:flex for horizontal layout on desktop) -->
+                <h3 id="action-heading" class="text-2xl font-bold text-indigo-700 mt-10 mb-4 hidden">🔗 Quick Access to Other Forms</h3>
+                <div id="action-buttons" class="hidden grid grid-cols-2 gap-4 sm:flex sm:flex-row sm:justify-center sm:space-x-4">
+                    <button onclick="showModalGuide('Order')" class="action-btn px-4 py-3 bg-orange-600 text-white font-bold rounded-lg text-sm hover:bg-orange-700">
+                        🛒 Order Guide
+                    </button>
+                    <button onclick="showModalGuide('Inventory')" class="action-btn px-4 py-3 bg-cyan-600 text-white font-bold rounded-lg text-sm hover:bg-cyan-700">
+                        📦 Inventory Guide
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal for other documentation messages (kept for Order, Inventory) -->
+        <div id="message-modal" class="modal">
+            <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-lg text-center transform scale-100 transition-all duration-300">
+                <h3 id="modal-title" class="text-2xl font-extrabold mb-4 text-indigo-700"></h3>
+                <div id="modal-message" class="modal-content-area text-gray-700 mb-6 text-lg"></div>
+                <button onclick="hideModalGuide()" class="px-8 py-3 bg-indigo-500 text-white font-semibold rounded-xl hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-500 transition-colors">
+                    Close Guide
+                </button>
+            </div>
+        </div>
+
+        <!-- Modal for Sample Form View -->
+        <div id="sample-form-modal" class="modal">
+            <!-- Content area for sample form is larger and scales fluidly -->
+            <div class="bg-gray-50 p-8 rounded-2xl shadow-2xl w-full max-w-sm sm:max-w-2xl text-center transform scale-100 transition-all duration-300">
+                <h3 class="text-3xl font-extrabold mb-6 text-emerald-700 flex items-center justify-center border-b pb-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-7 h-7 mr-2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m3.75 9V15m1.5 1.5H10.5m-3.75 0H7.5m9.375-9.375a3.375 3.375 0 0 0-3.375-3.375H12a2.25 2.25 0 0 1 2.25 2.25v2.25m-4.5 9a3.375 3.375 0 0 0 3.375 3.375h4.5a3.375 3.375 0 0 0 3.375-3.375V8.625a3.375 3.375 0 0 0-3.375-3.375H12" />
+                    </svg>
+                    Sample MRF Form Data
+                </h3>
+                <div id="sample-form-content" class="modal-content-area text-gray-700 mb-6 text-left p-4 border border-gray-300 rounded-lg bg-white">
+                    <!-- Content will be injected here -->
+                </div>
+                <button onclick="document.getElementById('sample-form-modal').style.display = 'none';" class="px-8 py-3 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-colors mt-4">
+                    Close Sample
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // --- LOGIN LOGIC ---
+        const CORRECT_PASSWORD = 'logmein';
+
+        /**
+         * Handles the login attempt by checking the password and transitioning the view.
+         */
+        function handleLogin() {
+            const passwordInput = document.getElementById('password-input');
+            const errorMessage = document.getElementById('error-message');
+            const loginScreen = document.getElementById('login-screen');
+            const appContent = document.getElementById('app-content');
+            
+            const enteredPassword = passwordInput.value.trim();
+
+            if (enteredPassword === CORRECT_PASSWORD) {
+                // 1. Hide Error Message and clear input
+                errorMessage.classList.add('opacity-0');
+                passwordInput.value = '';
+
+                // 2. Hide Login Screen (Fade out)
+                loginScreen.classList.add('opacity-0');
+
+                // 3. Show App Content (after a short delay to allow login screen fade)
+                setTimeout(() => {
+                    loginScreen.classList.add('hidden');
+                    appContent.classList.remove('hidden');
+                    // 4. Fade in App Content
+                    setTimeout(() => {
+                        appContent.classList.remove('opacity-0');
+                    }, 50); // Small delay to trigger transition
+                }, 700); // Wait for login screen fade duration
+                
+            } else {
+                // Show Error Message
+                errorMessage.textContent = '❌ Incorrect Password. Try again.';
+                errorMessage.classList.remove('opacity-0');
+                passwordInput.value = ''; // Clear input on failure
+                
+                // Add shake animation for visual feedback
+                const loginCard = loginScreen.querySelector('div.bg-white');
+                loginCard.classList.add('animate-shake');
+                setTimeout(() => {
+                     loginCard.classList.remove('animate-shake');
+                }, 500);
+            }
+        }
+        // --- END LOGIN LOGIC ---
+
+
+        // Get references to key elements (Ensure they are inside app-content)
+        const initialQuestionDiv = document.getElementById('initial-question');
+        const subQuestionDiv = document.getElementById('sub-question');
+        const assetQuestionDiv = document.getElementById('asset-question');
+        const processContainerDiv = document.getElementById('process-container');
+        const processDetailsDiv = document.getElementById('process-details');
+        const actionButtonsDiv = document.getElementById('action-buttons');
+        const actionHeading = document.getElementById('action-heading');
+        const messageModal = document.getElementById('message-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const sampleModal = document.getElementById('sample-form-modal');
+        const sampleContentDiv = document.getElementById('sample-form-content');
+
+        // --- State Management ---
+        let lastValue = '';
+        let lastProcessType = ''; // To store the last viewed process type for easy return
+        let mrfStep = 1; // Tracks the current step in the MRF guide (1, 2, 3, or 4)
+        let reqStep = 1; // Tracks the current step in the REQUISITION guide (1, 2, 3, or 4)
+        // ------------------------
+
+
+        // Define the processes based on value and asset status
+        const processes = {
+            more: {
+                title: 'Major Order Process Flow (≥ 15M IQD)',
+                steps: [
+                    { text: 'Start by filling out the **Material Requisition Form (MRF)**.', color: '#3b82f6', action: 'MRF_GUIDE' }, 
+                    { text: 'The approved MRF proceeds to the **Requisition** step.', color: '#10b981', action: 'REQ_GUIDE' }, 
+                    { text: 'The requisition is converted into an **Order** in the system.', color: '#f97316' }, 
+                    { text: 'Order branches to a fulfillment path:', color: '#06b6d4',
+                        substeps: [
+                            '1. **Inventory** (for physical goods) $\\rightarrow$ Finsource.',
+                            '2. **Contract** (for services) $\\rightarrow$ Finsource.'
+                        ]
+                    }
+                ],
+                color: 'text-green-600'
+            },
+            less_3m_asset: {
+                title: 'Minor Asset Process Flow (< 3M IQD)',
+                steps: [
+                    { text: 'This is a **Simplified Procurement** path.', color: '#10b981' },
+                    { text: 'The request must be approved by the **Department Head**.', color: '#f59e0b' },
+                    { text: 'Proceed directly to generating the **Order** in the ERP.', color: '#a855f7' },
+                    { text: 'Final step: Payment via Finsource.', color: '#ef4444' },
+                ],
+                color: 'text-yellow-600'
+            },
+            less_3m_not_asset: {
+                title: 'Minor Expense Process Flow (< 3M IQD)',
+                steps: [
+                    { text: 'Direct **Petty Cash** or **Small Expense** process applies.', color: '#22c55e' },
+                    { text: 'The expense is tracked via a simple **Payment Voucher**.', color: '#3b82f6' },
+                    { text: 'Approval required from **Immediate Supervisor**.', color: '#f97316' },
+                    { text: 'Final step: Payment via Finsource.', color: '#ef4444' },
+                ],
+                color: 'text-red-500'
+            },
+            more_3m_asset: {
+                title: 'Mid-Range Asset Process Flow (≥ 3M IQD, Asset)',
+                steps: [
+                    { text: 'Invoice must be **signed and approved by Erbil**.', color: '#f59e0b' },
+                    { text: 'Once signed, add the details to the **Order** section in the ERP.', color: '#a855f7' },
+                    { text: 'From the ERP, it follows a fulfillment path:', color: '#4c1d95',
+                        substeps: [
+                            '1. **Inventory** section (for goods) $\\rightarrow$ Finsource.',
+                            '2. **Contract** section (for services) $\\rightarrow$ **Certificate** $\\rightarrow$ Finsource.'
+                        ]
+                    }
+                ],
+                color: 'text-yellow-600'
+            },
+            more_3m_not_asset: {
+                title: 'Mid-Range Expense Process Flow (≥ 3M IQD, Not Asset)',
+                steps: [
+                    { text: 'This requires a standard **Requisition Form** (not MRF) for approval.', color: '#10b981' },
+                    { text: 'Requires sign-off from **Department Head** and **Finance**.', color: '#f97316' },
+                    { text: 'Proceed to **Order Creation** in the ERP system.', color: '#3b82f6' },
+                    { text: 'Final step: Payment via Finsource.', color: '#ef4444' },
+                ],
+                color: 'text-red-500'
+            }
+        };
+
+        // Utility for handling transitions
+        function transitionTo(hideElement, showElement, callback = null) {
+            hideElement.classList.add('opacity-0');
+            setTimeout(() => {
+                hideElement.classList.add('hidden');
+                showElement.classList.remove('hidden');
+                if (callback) callback();
+                setTimeout(() => {
+                    showElement.classList.remove('opacity-0');
+                }, 300); // Faster transition
+            }, 300); // Faster hide
+        }
+
+        function showSubQuestion() {
+            transitionTo(initialQuestionDiv, subQuestionDiv);
+        }
+
+        function showAssetQuestion(value) {
+            lastValue = value;
+            transitionTo(subQuestionDiv, assetQuestionDiv);
+        }
+
+        function goBackToSubQuestion() {
+            transitionTo(assetQuestionDiv, subQuestionDiv);
+        }
+
+        /**
+         * Generates the HTML for the process flow diagram.
+         */
+        function generateProcessHtml(process) {
+            let htmlContent = `<h2 class="text-3xl font-extrabold mb-8 ${process.color} border-b-4 pb-3 border-gray-200">${process.title}</h2>`;
+            
+            if (process.steps.length === 0) {
+                htmlContent += `<p class="text-lg text-gray-500 py-4">No process steps defined yet for this category.</p>`;
+                return htmlContent;
+            }
+
+            htmlContent += '<div class="space-y-6">';
+            process.steps.forEach((step, index) => {
+                const stepColor = step.color || '#4f46e5';
+                
+                // Main step container
+                htmlContent += `<div class="flow-step pb-6" style="--step-color: ${stepColor};">`;
+                
+                // Use flexbox for step text and button (if applicable) - ensures responsiveness
+                htmlContent += `<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between">`;
+                
+                htmlContent += `<p class="font-bold text-lg text-gray-800 mb-2 sm:mb-0">${index + 1}. ${step.text}</p>`;
+
+                // Conditionally render the button for the MRF Guide
+                if (step.action === 'MRF_GUIDE') {
+                    htmlContent += `
+                        <button onclick="showMRFGuideView()" class="ml-0 sm:ml-4 flex-shrink-0 px-4 py-2 bg-blue-600 text-white font-bold rounded-xl text-sm hover:bg-blue-700 transition duration-150 shadow-md transform hover:scale-[1.02]">
+                            View Form Guide
+                        </button>
+                    `;
+                }
+                
+                // Conditionally render the button for the REQUISITION Guide (NEW)
+                if (step.action === 'REQ_GUIDE') {
+                    htmlContent += `
+                        <button onclick="showRequisitionGuideView()" class="ml-0 sm:ml-4 flex-shrink-0 px-4 py-2 bg-teal-600 text-white font-bold rounded-xl text-sm hover:bg-teal-700 transition duration-150 shadow-md transform hover:scale-[1.02]">
+                            View Requisition Guide
+                        </button>
+                    `;
+                }
+
+                
+                htmlContent += `</div>`; // Close flex div
+
+                // Sub-steps (branching path)
+                if (step.substeps && step.substeps.length > 0) {
+                    htmlContent += `<div class="mt-3 ml-4 p-4 bg-indigo-100/70 rounded-xl border border-indigo-200 shadow-inner">
+                        <p class="font-bold text-indigo-800 mb-2 flex items-center">
+                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 mr-1 text-indigo-600">
+                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12Z" />
+                           </svg>
+                           Divergence Point:
+                        </p>
+                        <ul class="list-none space-y-1 text-gray-700">`;
+                    step.substeps.forEach(substep => {
+                        htmlContent += `<li class="pl-2 border-l-2 border-indigo-400 text-base">${substep}</li>`;
+                    });
+                    htmlContent += `</ul></div>`;
+                }
+                
+                htmlContent += `</div>`; // Close flow-step div
+            });
+            htmlContent += '</div>';
+
+            return htmlContent;
+        }
+
+        /**
+         * Function to display the final process flow chart.
+         */
+        function showProcess(type) {
+            lastProcessType = type; // Save the current process type
+            const process = processes[type];
+            processDetailsDiv.innerHTML = generateProcessHtml(process);
+
+            // Show the action buttons for other documentation only if it's the 'more' process
+            if (type === 'more') {
+                actionButtonsDiv.classList.remove('hidden');
+                actionHeading.classList.remove('hidden');
+            } else {
+                actionButtonsDiv.classList.add('hidden');
+                actionHeading.classList.add('hidden');
+            }
+
+            const currentQuestionDiv = document.querySelector('.transition-opacity:not(.hidden):not(#process-container)');
+            if (currentQuestionDiv) {
+                transitionTo(currentQuestionDiv, processContainerDiv);
+            } else {
+                 processContainerDiv.classList.remove('hidden', 'opacity-0');
+            }
+        }
+
+        // --- MRF GUIDE LOGIC (Kept as is) ---
+
+        /**
+         * Advances the MRF guide to the target step.
+         */
+        function advanceMRFGuide(targetStep) {
+            mrfStep = targetStep; 
+            // Re-render the guide content
+            processDetailsDiv.innerHTML = getMRFGuideHtml();
+            processDetailsDiv.scrollTop = 0;
+        }
+
+        /**
+         * Shows the final confirmation page before committing to Requisition.
+         */
+        function showTransferConfirmation() {
+            // Hide action buttons/heading
+            actionButtonsDiv.classList.add('hidden');
+            actionHeading.classList.add('hidden');
+            
+            // Generate the warning HTML
+            const confirmationHtml = `
+                <button onclick="returnToProcessFlow()" class="px-5 py-2 mb-8 bg-blue-100 text-blue-800 rounded-xl hover:bg-blue-200 transition-colors flex items-center text-md font-bold shadow-lg transform hover:scale-[1.01]">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 mr-2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                    </svg>
+                    Back to Process Flow Guide
+                </button>
+                <div class="p-10 bg-red-50 rounded-2xl border-4 border-red-500 shadow-2xl text-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-20 h-20 text-red-600 mx-auto mb-6 animate-pulse">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+                    </svg>
+                    <p class="text-4xl sm:text-5xl font-extrabold text-gray-900 leading-tight">
+                        DOUBLE CHECK EVERYTHING!
+                    </p>
+                    <p class="text-xl sm:text-2xl font-semibold text-red-800 mt-6 max-w-xl mx-auto">
+                        Once confirmed, click on the <span class="text-blue-600 font-black">"Transfer to Requisition"</span> button on the top left, next to the Import and Export buttons in the system.
+                    </p>
+                    <p class="text-lg text-gray-600 mt-4 italic">
+                        (This action moves the MRF out of your edit queue and into the Buyer/Requisition queue.)
+                    </p>
+                </div>
+                <!-- DONE button added here as requested -->
+                <button onclick="returnToProcessFlow()" class="action-btn mt-8 px-10 py-4 bg-green-600 text-white font-extrabold text-xl rounded-xl hover:bg-green-700 transition duration-150 shadow-lg transform hover:scale-[1.02]">
+                    DONE
+                </button>
+            `;
+            
+            processDetailsDiv.innerHTML = confirmationHtml;
+            processDetailsDiv.scrollTop = 0;
+        }
+
+
+        /**
+         * Generates the MRF Guide content HTML based on the current mrfStep.
+         */
+        function getMRFGuideHtml() {
+            let htmlContent = `
+                <button onclick="returnToProcessFlow()" class="px-5 py-2 mb-8 bg-blue-100 text-blue-800 rounded-xl hover:bg-blue-200 transition-colors flex items-center text-md font-bold shadow-lg transform hover:scale-[1.01]">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 mr-2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                    </svg>
+                    Back to Process Flow
+                </button>`;
+
+            let navigationFooter = '';
+            let stepContent = '';
+
+            if (mrfStep === 1) {
+                // --- STEP 1 CONTENT: Data Entry & Submission ---
+                stepContent = `
+                    <h2 class="text-3xl font-extrabold mb-6 text-indigo-700 border-b-4 pb-3 border-blue-100">
+                        STEP 1: Basic Data Entry & Initial Save 📝
+                    </h2>
+                    <div class="space-y-8 text-left">
+                        
+                        <!-- Internal Step 1: Start -->
+                        <div class="mrf-step-card border-blue-500 bg-white shadow-xl">
+                            <h3 class="font-extrabold text-2xl text-blue-700 flex items-center mb-2">
+                               <span class="mr-3 text-3xl font-black">1.</span> Start the MRF 🖱️
+                            </h3>
+                            <p class="text-gray-700 pl-10 border-l-4 border-blue-200">
+                                Navigate to the **MRF Tab** in the system, select the **'+'** icon, and double-click the record to open a fresh requisition form.
+                            </p>
+                        </div>
+
+                        <!-- Internal Step 2: Input Basic Data, Review & Save -->
+                        <div class="mrf-step-card border-indigo-700 bg-white shadow-xl">
+                            <div class="flex items-center justify-between flex-wrap">
+                                <h3 class="font-extrabold text-2xl text-indigo-700 flex items-center mb-0">
+                                    <span class="mr-3 text-3xl font-black">2.</span> Input Basic Data, Review, and Save 💾
+                                </h3>
+                                <button onclick="showSampleFormModal()" class="action-btn px-4 py-2 bg-emerald-600 text-white font-bold rounded-xl text-sm hover:bg-emerald-700 transition duration-150 shadow-md transform hover:scale-[1.02] mt-3 sm:mt-0">
+                                    View Sample Form
+                                </button>
+                            </div>
+                            
+                            <p class="text-gray-700 font-extrabold mb-3 pl-10 border-l-4 border-indigo-300 text-lg mt-4">
+                                Mandatory Basic Fields:
+                            </p>
+                            <ul class="list-none space-y-4 text-gray-700 pl-12 text-base">
+                                <!-- Timing & Location Group -->
+                                <li class="p-4 bg-indigo-50 rounded-lg shadow-sm">
+                                    <span class="font-bold text-gray-800 block mb-3 border-b border-indigo-200 pb-1 text-lg">Timing & Location:</span>
+                                    <ul class="list-none font-normal space-y-2 text-base">
+                                        <li><span class="text-indigo-800 font-extrabold">T Date:</span> Select today's transaction date.</li>
+                                        <li><span class="text-indigo-800 font-extrabold">Due Date:</span> Optional, but specify if the material is time-critical.</li>
+                                        <li><span class="text-indigo-800 font-extrabold">Company/Branch:</span> Use the mandatory **North Light Living / Erbil**.</li>
+                                        <li><span class="text-indigo-800 font-extrabold">Project Code:</span> Select the relevant **Semel- Seje Road Project**.</li>
+                                    </ul>
+                                </li>
+                                <!-- Procurement & Financial Setup Group -->
+                                <li class="p-4 bg-indigo-50 rounded-lg shadow-sm">
+                                    <span class="font-bold text-gray-800 block mb-3 border-b border-indigo-200 pb-1 text-lg">Procurement & Financial Setup:</span>
+                                    <ul class="list-none font-normal space-y-2 text-base">
+                                        <li><span class="text-indigo-800 font-extrabold">Cost Model:</span> **Always** select **Basic**.</li>
+                                        <li><span class="text-indigo-800 font-extrabold">Buyer User:</span> Assign the request to **Omer Farouq**.</li>
+                                        <li><span class="text-indigo-800 font-extrabold">Detail Type:</span> Use **ITEM** (Standard goods/materials).</li>
+                                        <li><span class="text-indigo-800 font-extrabold">Department:</span> Select **Infrastructure Department**.</li>
+                                    </ul>
+                                </li>
+
+                                <!-- Save Action Section -->
+                                <li class="p-4 bg-red-50 rounded-lg shadow-sm text-center">
+                                    <span class="font-bold text-red-700 block mb-3 pb-1 text-lg">FINAL ACTION: SAVE RECORD</span>
+                                    <p class="text-sm font-medium">Click the **Save** button (usually top-left) to finalize the Basic Data and generate the MRF ID.</p>
+                                    <!-- Button changed to advance the guide state -->
+                                </li>
+                            </ul>
+                        </div>
+                    </div>`;
+                
+                // Navigation footer for Step 1: Only "Next"
+                navigationFooter = `
+                    <div class="mt-8 pt-4 border-t flex justify-end">
+                        <button onclick="advanceMRFGuide(2)" class="nav-btn bg-red-600 text-white hover:bg-red-700">
+                            Next Step 2: Confirm Record Save →
+                        </button>
+                    </div>`;
+
+            } else if (mrfStep === 2) {
+                // --- STEP 2 CONTENT: Confirmation ---
+                stepContent = `
+                    <h2 class="text-3xl font-extrabold mb-6 text-indigo-700 border-b-4 pb-3 border-blue-100">
+                        STEP 2: Record Confirmation & Basic Data Check ✅
+                    </h2>
+                    <div class="space-y-8 text-left">
+                        <!-- Internal Step 1: Pre-Check -->
+                        <div class="mrf-step-card border-purple-500 bg-white shadow-xl">
+                            <h3 class="font-extrabold text-2xl text-purple-700 flex items-center mb-4">
+                               <span class="mr-3 text-3xl font-black">1.</span> Verify Record Saving 🧐
+                            </h3>
+                            <div class="text-gray-700 pl-10 border-l-4 border-purple-200">
+                                <p class="mb-5 font-medium text-lg">
+                                    Before proceeding to item details, check the **Basic Data Tab** for these two critical changes:
+                                </p>
+                                <ul class="list-disc list-inside space-y-3 font-medium text-lg bg-purple-50 p-4 rounded-lg border border-purple-200">
+                                    <li>A **MRF unique code** has been successfully generated (e.g., MRF-2025/10/001). This confirms the record is saved and registered.</li>
+                                    <li>New options (like Print or Attachments) are visible next to the Save button on the top menu bar.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>`;
+
+                // Navigation footer for Step 2: Back and Next
+                navigationFooter = `
+                    <div class="mt-8 pt-4 border-t flex justify-between">
+                        <button onclick="advanceMRFGuide(1)" class="nav-btn bg-gray-200 text-gray-800 hover:bg-gray-300">
+                            ← Back to Step 1: Data Entry
+                        </button>
+                        <button onclick="advanceMRFGuide(3)" class="nav-btn bg-emerald-600 text-white hover:bg-emerald-700">
+                            Next Step 3: MRF Detail Tab →
+                        </button>
+                    </div>`;
+
+            } else if (mrfStep === 3) {
+                // --- STEP 3 CONTENT: MRF Detail Data ---
+                stepContent = `
+                    <h2 class="text-3xl font-extrabold mb-6 text-indigo-700 border-b-4 pb-3 border-blue-100">
+                        STEP 3: MRF Detail Data Entry 📊
+                    </h2>
+                    <div class="space-y-8 text-left">
+                        <div class="mrf-step-card border-teal-500 bg-white shadow-xl">
+                            <h3 class="font-extrabold text-2xl text-teal-700 flex items-center mb-4">
+                               <span class="mr-3 text-3xl font-black">1.</span> Add and Configure Line Items
+                            </h3>
+                            <div class="text-gray-700 pl-10 border-l-4 border-teal-200">
+                                <p class="mb-5 font-medium text-lg">
+                                    Click on the **MRF Detail Tab** and follow these instructions for each item you need to requisition:
+                                </p>
+                                
+                                <ol class="list-decimal list-inside space-y-4 font-medium text-base p-4 bg-teal-50 rounded-lg border border-teal-200">
+                                    <li>
+                                        Click on the **'+'** icon to add a new section in the schedule for the item.
+                                    </li>
+                                    <li>
+                                        <span class="font-bold text-teal-800">Item Code:</span> Write down the item you want.
+                                        <div class="bg-yellow-100/70 p-2 mt-1 rounded-lg text-sm text-yellow-800 font-semibold italic">
+                                            ⚠️ **Constraint:** The code used cannot be used for multiple items in the same schedule. Therefore, for each item, select a **unique code**.
+                                        </div>
+                                    </li>
+                                    <li>
+                                        <span class="font-bold text-teal-800">Item Description:</span> This field automatically gets filled once you select the **Item Code**.
+                                    </li>
+                                    <li>
+                                        <span class="font-bold text-teal-800">Item Analytical Description:</span> Use this field to write down any specific details or required specifications about the item you selected.
+                                    </li>
+                                    <li>
+                                        <span class="font-bold text-teal-800">Quantity:</span> Write down the exact amount of the item you want.</li>
+                                    <li>
+                                        <span class="font-bold text-teal-800">Internal Cost Code:</span> **MANDATORY:** Write down **Semel-Seje Road Project**.
+                                    </li>
+                                </ol>
+                                
+                                <!-- Final Step Action -->
+                                <div class="mt-8 p-4 bg-red-100 rounded-lg border border-red-300 shadow-lg">
+                                    <h4 class="font-extrabold text-xl text-red-700 flex items-center mb-2">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-6 h-6 mr-2 text-red-500">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9.75h16.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1 0-1.5ZM3.75 12h16.5m-16.5 2.25h16.5" />
+                                        </svg>
+                                        Final Step: Commit Item Details
+                                    </h4>
+                                    <p class="font-medium">
+                                        Click on the **Save Icon** to commit the item details, then proceed to **Step 4: Connected Document Tab** to attach any necessary supporting files.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+
+                // Navigation footer for Step 3: Back and Next (to new Step 4)
+                navigationFooter = `
+                    <div class="mt-8 pt-4 border-t flex justify-between">
+                        <button onclick="advanceMRFGuide(2)" class="nav-btn bg-gray-200 text-gray-800 hover:bg-gray-300">
+                            ← Back to Step 2: Record Confirmation
+                        </button>
+                        <button onclick="advanceMRFGuide(4)" class="nav-btn bg-red-600 text-white hover:bg-red-700">
+                            Next Step 4: Connected Document Tab →
+                        </button>
+                    </div>`;
+
+            } else if (mrfStep === 4) {
+                // --- STEP 4 CONTENT: Connected Document Tab (Detailed - FIXED LAYOUT) ---
+                stepContent = `
+                    <h2 class="text-3xl font-extrabold mb-6 text-indigo-700 border-b-4 pb-3 border-blue-100">
+                        STEP 4: Connected Document Tab 📎
+                    </h2>
+                    <div class="space-y-8 text-left">
+                        <div class="mrf-step-card border-orange-500 bg-white shadow-xl">
+                            <h3 class="font-extrabold text-2xl text-orange-700 flex items-center mb-4">
+                               <span class="mr-3 text-3xl font-black">1.</span> Fill Out the Attached Document
+                            </h3>
+                            <p class="mb-6 font-medium text-lg text-gray-700 pl-10 border-l-4 border-orange-200">
+                                After saving your MRF details (Step 3), create and fill out the accompanying Connected Document using the following guidelines.
+                            </p>
+                            
+                            <!-- Detailed Checklist - Part 1: Header Information -->
+                            <div class="p-4 bg-orange-50 rounded-xl shadow-md mb-6">
+                                <h4 class="font-bold text-xl text-orange-800 mb-3 border-b border-orange-300 pb-2">Part 1: Header Information (Top Section)</h4>
+                                <!-- Table layout ensures readability on mobile -->
+                                <table class="checklist-table w-full text-sm">
+                                    <tbody>
+                                        <tr><td class="font-bold w-1/3">Company Code, Project Code, Division</td><td class="text-gray-700">Must be **identical** to the values in the **top-left side of the MRF form**.</td></tr>
+                                        <tr><td class="font-bold w-1/3">Requester User Code</td><td class="text-gray-700">Write your **full name** (used as your system user identifier).</td></tr>
+                                        <tr><td class="font-bold w-1/3">Date (Requester)</td><td class="text-gray-700">Write down the **exact date** shown on the MRF you recently made.</td></tr>
+                                        <tr><td class="font-bold w-1/3">MRF ID</td><td class="text-gray-700">Write down the generated MRF code (found in the **top-right side** of the MRF form).</td></tr>
+                                        <tr><td class="font-bold w-1/3">Currency Code</td><td class="text-gray-700">Usually either **USD** or **IQD**.</td></tr>
+                                        <tr><td class="font-bold w-1/3">Detail Type</td><td class="text-gray-700">Must match the MRF: either **Item** or **BOQ** (Bill of Quantity).</td></tr>
+                                        <tr><td class="font-bold w-1/3">Type</td><td class="text-gray-700">Must match the MRF: either **Material** or **Service**.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Detailed Checklist - Part 2: Item Details -->
+                            <div class="p-4 bg-orange-50 rounded-xl shadow-md mb-6">
+                                <h4 class="font-bold text-xl text-orange-800 mb-3 border-b border-orange-300 pb-2">Part 2: Item Details (Detail Schedule)</h4>
+                                <table class="checklist-table w-full text-sm">
+                                    <tbody>
+                                        <tr><td class="font-bold w-1/3">Item Code</td><td class="text-gray-700">Copy the **exact code** from the MRF Detail Schedule.</td></tr>
+                                        <tr><td class="font-bold w-1/3">Item Description</td><td class="text-gray-700">Copy the **exact description** from the MRF Detail Schedule.</td></tr>
+                                        <tr><td class="font-bold w-1/3">Item Analytic Description</td><td class="text-gray-700">Copy what you wrote in the system and paste it here.</td></tr>
+                                        <tr><td class="font-bold w-1/3">Item Specification</td><td class="text-gray-700">Write down any specific, detailed requirements.</td></tr>
+                                        <tr><td class="font-bold w-1/3">Quantity</td><td class="text-gray-700">Write down the final, confirmed amount.</td></tr>
+                                        <tr><td class="font-bold w-1/3">Requester Department</td><td class="text-gray-700">State your department: **"Logistics"**.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Detailed Checklist - Part 3: Signature Block -->
+                            <div class="p-4 bg-orange-50 rounded-xl shadow-md mb-6">
+                                <h4 class="font-bold text-xl text-orange-800 mb-3 border-b border-orange-300 pb-2">Part 3: Signature Block</h4>
+                                <table class="checklist-table w-full text-sm">
+                                    <tbody>
+                                        <tr><td class="font-bold w-1/3 text-indigo-700" colspan="2">Requester Details:</td></tr>
+                                        <tr><td class="pl-4 w-1/3">Role</td><td class="text-gray-700">Role: **Logistics**.</td></tr>
+                                        <tr><td class="pl-4 w-1/3">Name</td><td class="text-gray-700">Your **Full Name**.</td></tr>
+                                        <tr><td class="pl-4 w-1/3">Signature</td><td class="text-gray-700">Your **Signature**.</td></tr>
+                                        <tr><td class="pl-4 w-1/3">Date of Sign</td><td class="text-gray-700">The **Date** you are signing.</td></tr>
+
+                                        <tr><td class="font-bold w-1/3 text-indigo-700 pt-4" colspan="2">Line Manager Details:</td></tr>
+                                        <tr><td class="pl-4 w-1/3">Role</td><td class="text-gray-700">Role: **Project Manager**.</td></tr>
+                                        <tr><td class="pl-4 w-1/3">Name</td><td class="text-gray-700">Their **Full Name**.</td></tr>
+                                        <tr><td class="pl-4 w-1/3">Signature</td><td class="text-gray-700">Their **Signature**.</td></tr>
+                                        <tr><td class="pl-4 w-1/3">Date of Signing</td><td class="text-gray-700">The **Date** they are signing.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Final Action Block -->
+                            <div class="mt-8 p-4 bg-green-100 rounded-lg border border-green-300 shadow-lg">
+                                <h4 class="font-extrabold text-xl text-green-700 flex items-center mb-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-6 h-6 mr-2 text-green-500">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m3.75 9V15m1.5 1.5H10.5m-3.75 0H7.5m9.375-9.375a3.375 3.375 0 0 0-3.375-3.375H12a2.25 2.25 0 0 1 2.25 2.25v2.25m-4.5 9a3.375 3.375 0 0 0 3.375 3.375h4.5a3.375 3.375 0 0 0 3.375-3.375V8.625a3.375 3.375 0 0 0-3.375-3.375H12" />
+                                    </svg>
+                                    Final Upload and Workflow Commencement
+                                </h4>
+                                <ol class="list-decimal list-inside space-y-2 font-medium">
+                                    <li>**Convert** the fully signed Connected Document to a **PDF file**.</li>
+                                    <li>Navigate to the **Connected Document Tab** in the system.</li>
+                                    <li>Click on **+** or the equivalent 'Add Document' control.</li>
+                                    <li>**Upload** the PDF file you just created.</li>
+                                </ol>
+                                <p class="font-medium mt-4 pt-3 border-t border-green-300">
+                                    The complete MRF package is now ready to be transferred to the next step.
+                                </p>
+                            </div>
+                        </div>
+                    </div>`;
+
+                // Navigation footer for Step 4: Back and Final Step to show confirmation message
+                navigationFooter = `
+                    <div class="mt-8 pt-4 border-t flex justify-between">
+                        <button onclick="advanceMRFGuide(3)" class="nav-btn bg-gray-200 text-gray-800 hover:bg-gray-300">
+                            ← Previous Step 3: MRF Detail Tab
+                        </button>
+                        <button onclick="showTransferConfirmation()" class="nav-btn bg-indigo-600 text-white hover:bg-indigo-700">
+                            Final Step: Transfer to Requisition →
+                        </button>
+                    </div>`;
+            }
+
+            return htmlContent + stepContent + navigationFooter;
+        }
+
+        /**
+         * Swaps the content of the process details area to show the MRF Guide.
+         */
+        function showMRFGuideView() {
+            // Hide the generic action buttons
+            actionButtonsDiv.classList.add('hidden');
+            actionHeading.classList.add('hidden');
+
+            mrfStep = 1; // Always start at step 1 when opening the guide from the flow chart
+            
+            // Replace content in process-details
+            processDetailsDiv.innerHTML = getMRFGuideHtml();
+
+            // Scroll to the top of the guide
+            processDetailsDiv.scrollTop = 0;
+        }
+
+        // --- REQUISITION GUIDE LOGIC (NEW) ---
+
+        /**
+         * Advances the REQUISITION guide to the target step.
+         */
+        function advanceRequisitionGuide(targetStep) {
+            reqStep = targetStep; 
+            // Re-render the guide content
+            processDetailsDiv.innerHTML = getRequisitionGuideHtml();
+            processDetailsDiv.scrollTop = 0;
+        }
+
+        /**
+         * Generates the REQUISITION Guide content HTML based on the current reqStep.
+         */
+        function getRequisitionGuideHtml() {
+             let htmlContent = `
+                <button onclick="returnToProcessFlow()" class="px-5 py-2 mb-8 bg-blue-100 text-blue-800 rounded-xl hover:bg-blue-200 transition-colors flex items-center text-md font-bold shadow-lg transform hover:scale-[1.01]">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 mr-2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                    </svg>
+                    Back to Process Flow
+                </button>`;
+
+            let navigationFooter = '';
+            let stepContent = '';
+
+            if (reqStep === 1) {
+                // --- STEP 1: Verification and Preparation ---
+                stepContent = `
+                    <h2 class="text-3xl font-extrabold mb-6 text-teal-700 border-b-4 pb-3 border-teal-100">
+                        STEP 1: Verify MRF Approval and Details 🔍
+                    </h2>
+                    <div class="space-y-8 text-left">
+                        <div class="mrf-step-card border-green-500 bg-white shadow-xl">
+                            <h3 class="font-extrabold text-2xl text-green-700 flex items-center mb-2">
+                               <span class="mr-3 text-3xl font-black">1.</span> Initial Status Check
+                            </h3>
+                            <div class="text-gray-700 pl-10 border-l-4 border-green-200">
+                                <p class="mb-5 font-medium text-lg">
+                                    Before starting the Requisition process, confirm the MRF is ready:
+                                </p>
+                                <ul class="list-disc list-inside space-y-3 font-medium text-lg bg-green-50 p-4 rounded-lg border border-green-200">
+                                    <li>The MRF document status must be **'Approved'** or **'Transferred'**.</li>
+                                    <li>Ensure the **Project Manager's signature** is on the Connected Document PDF (uploaded in MRF Step 4).</li>
+                                    <li>Double-check **all mandatory fields** (Project Code, Cost Model, Buyer User) are correctly populated in the MRF.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>`;
+
+                navigationFooter = `
+                    <div class="mt-8 pt-4 border-t flex justify-end">
+                        <button onclick="advanceRequisitionGuide(2)" class="nav-btn bg-red-600 text-white hover:bg-red-700">
+                            Next Step 2: Create Requisition →
+                        </button>
+                    </div>`;
+
+            } else if (reqStep === 2) {
+                // --- STEP 2: Conversion to Requisition ---
+                stepContent = `
+                    <h2 class="text-3xl font-extrabold mb-6 text-teal-700 border-b-4 pb-3 border-teal-100">
+                        STEP 2: Convert MRF to Formal Requisition 📄
+                    </h2>
+                    <div class="space-y-8 text-left">
+                        <div class="mrf-step-card border-blue-500 bg-white shadow-xl">
+                            <h3 class="font-extrabold text-2xl text-blue-700 flex items-center mb-4">
+                               <span class="mr-3 text-3xl font-black">1.</span> The Transfer Command
+                            </h3>
+                            <div class="text-gray-700 pl-10 border-l-4 border-blue-200">
+                                <p class="mb-5 font-medium text-lg">
+                                    In the system, navigate to the **approved MRF record** and perform the conversion:
+                                </p>
+                                <ol class="list-decimal list-inside space-y-3 font-medium text-base p-4 bg-blue-50 rounded-lg border border-blue-200">
+                                    <li>Locate the **"Transfer to Requisition"** button (usually near the top menu/action bar).</li>
+                                    <li>Click the button. The system will prompt you to confirm the creation of a new Requisition document.</li>
+                                    <li>Confirm the transfer. The system will automatically generate a unique **Requisition ID** (e.g., REQ-2025/10/001) and copy all relevant data from the MRF.</li>
+                                </ol>
+                                <div class="bg-yellow-100/70 p-3 mt-4 rounded-lg text-sm text-yellow-800 font-semibold italic">
+                                    💡 **Note:** Once transferred, the MRF record becomes read-only and is moved out of the Logistics queue. The new Requisition record is now the active document.
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+                
+                navigationFooter = `
+                    <div class="mt-8 pt-4 border-t flex justify-between">
+                        <button onclick="advanceRequisitionGuide(1)" class="nav-btn bg-gray-200 text-gray-800 hover:bg-gray-300">
+                            ← Back to Step 1: Verify MRF
+                        </button>
+                        <button onclick="advanceRequisitionGuide(3)" class="nav-btn bg-emerald-600 text-white hover:bg-emerald-700">
+                            Next Step 3: Review Requisition Data →
+                        </button>
+                    </div>`;
+
+            } else if (reqStep === 3) {
+                // --- STEP 3: Data Review and Final Adjustments ---
+                stepContent = `
+                    <h2 class="text-3xl font-extrabold mb-6 text-teal-700 border-b-4 pb-3 border-teal-100">
+                        STEP 3: Data Integrity Check & Attachments 💾
+                    </h2>
+                    <div class="space-y-8 text-left">
+                        <div class="mrf-step-card border-purple-500 bg-white shadow-xl">
+                            <h3 class="font-extrabold text-2xl text-purple-700 flex items-center mb-4">
+                               <span class="mr-3 text-3xl font-black">1.</span> Post-Transfer Review
+                            </h3>
+                            <div class="text-gray-700 pl-10 border-l-4 border-purple-200">
+                                <p class="mb-5 font-medium text-lg">
+                                    Check the newly created Requisition for accuracy before final submission:
+                                </p>
+                                <ul class="list-disc list-inside space-y-3 font-medium text-base p-4 bg-purple-50 rounded-lg border border-purple-200">
+                                    <li>**Header Data:** Ensure the Project Code, Company, and Buyer User match the MRF.</li>
+                                    <li>**Line Items:** Verify the Item Codes, Descriptions, and requested **Quantities** are transferred exactly.</li>
+                                    <li>**Cost Code:** Confirm the Internal Cost Code is still correctly set to **Semel-Seje Road Project**.</li>
+                                    <li>**Attachments:** Ensure the system automatically carried over the **Signed Connected Document PDF** from the MRF.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>`;
+
+                navigationFooter = `
+                    <div class="mt-8 pt-4 border-t flex justify-between">
+                        <button onclick="advanceRequisitionGuide(2)" class="nav-btn bg-gray-200 text-gray-800 hover:bg-gray-300">
+                            ← Back to Step 2: Convert MRF
+                        </button>
+                        <button onclick="advanceRequisitionGuide(4)" class="nav-btn bg-red-600 text-white hover:bg-red-700">
+                            Next Step 4: Final Submission →
+                        </button>
+                    </div>`;
+            } else if (reqStep === 4) {
+                // --- STEP 4: Final Submission to Procurement ---
+                stepContent = `
+                    <h2 class="text-3xl font-extrabold mb-6 text-teal-700 border-b-4 pb-3 border-teal-100">
+                        STEP 4: Finalize and Forward to Procurement ➡️
+                    </h2>
+                    <div class="space-y-8 text-left">
+                        <div class="mrf-step-card border-red-500 bg-white shadow-xl">
+                            <h3 class="font-extrabold text-2xl text-red-700 flex items-center mb-4">
+                               <span class="mr-3 text-3xl font-black">1.</span> Submission for Ordering
+                            </h3>
+                            <div class="text-gray-700 pl-10 border-l-4 border-red-200">
+                                <p class="mb-5 font-medium text-lg">
+                                    With all details verified, the Requisition is ready to be passed to the Procurement team for Order creation.
+                                </p>
+                                <ul class="list-disc list-inside space-y-3 font-medium text-base p-4 bg-red-50 rounded-lg border border-red-200">
+                                    <li>Click the **'Submit'** or **'Send for Approval'** button (this may vary by system, but it is the final action).</li>
+                                    <li>This action moves the Requisition from your queue to the **Buyer/Procurement Manager's** queue.</li>
+                                    <li>The document status changes to **'Submitted'** or **'In Process'**.</li>
+                                </ul>
+                                <p class="mt-5 text-xl font-extrabold text-red-800">
+                                    Your part in the Requisition process is now complete. The next step in the overall flow is the creation of the **Order**.
+                                </p>
+                            </div>
+                        </div>
+                    </div>`;
+
+                navigationFooter = `
+                    <div class="mt-8 pt-4 border-t flex justify-end">
+                        <button onclick="returnToProcessFlow()" class="nav-btn bg-indigo-600 text-white hover:bg-indigo-700">
+                            DONE (Return to Major Order Process Flow)
+                        </button>
+                    </div>`;
+            }
+
+            return htmlContent + stepContent + navigationFooter;
+        }
+
+        /**
+         * Swaps the content of the process details area to show the Requisition Guide.
+         */
+        function showRequisitionGuideView() {
+            // Hide the generic action buttons
+            actionButtonsDiv.classList.add('hidden');
+            actionHeading.classList.add('hidden');
+
+            reqStep = 1; // Always start at step 1 when opening the guide from the flow chart
+            
+            // Replace content in process-details
+            processDetailsDiv.innerHTML = getRequisitionGuideHtml();
+
+            // Scroll to the top of the guide
+            processDetailsDiv.scrollTop = 0;
+        }
+
+        /**
+         * Swaps the content of the process details area back to the process flow.
+         */
+        function returnToProcessFlow() {
+            if (lastProcessType) {
+                // Ensure we return to the 'more' (Major Order Process) flow after the guide
+                showProcess('more');
+            } else {
+                // Fallback to initial view if somehow lastProcessType is unset
+                resetApp(); 
+            }
+        }
+        
+        /**
+         * Function to show a mock sample of a filled MRF form in a modal.
+         */
+        function showSampleFormModal() {
+            // Mock data representing a filled-in MRF
+            const sampleDataHtml = `
+                <div class="border border-indigo-300 rounded-xl p-6 bg-indigo-50 shadow-inner">
+                    <h4 class="text-xl font-extrabold text-indigo-800 mb-4 border-b pb-2">Material Requisition Form (MRF) - Sample</h4>
+                    <p class="text-sm text-gray-600 mb-4 italic">This shows a properly completed form ready for submission.</p>
+                    <div class="space-y-3 text-sm">
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="p-2 bg-white rounded-lg border">
+                                <span class="font-semibold text-gray-500 block">T Date:</span>
+                                <span class="font-bold text-gray-800">2025/10/05</span>
+                            </div>
+                            <div class="p-2 bg-white rounded-lg border">
+                                <span class="font-semibold text-gray-500 block">Due Date:</span>
+                                <span class="font-bold text-gray-800 text-red-600">2025/10/20 (Urgent)</span>
+                            </div>
+                        </div>
+
+                        <div class="p-2 bg-white rounded-lg border">
+                            <span class="font-semibold text-gray-500 block">Company/Branch:</span>
+                            <span class="font-bold text-gray-800">North Light Living / Erbil</span>
+                        </div>
+                        <div class="p-2 bg-white rounded-lg border">
+                            <span class="font-semibold text-gray-500 block">Project Code:</span>
+                            <span class="font-bold text-gray-800">Semel- Seje Road Project</span>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="p-2 bg-white rounded-lg border">
+                                <span class="font-semibold text-gray-500 block">Cost Model:</span>
+                                <span class="font-bold text-gray-800">Basic</span>
+                            </div>
+                            <div class="p-2 bg-white rounded-lg border">
+                                <span class="font-semibold text-gray-500 block">Buyer User:</span>
+                                <span class="font-bold text-gray-800">Omer Farouq</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="p-2 bg-white rounded-lg border">
+                                <span class="font-semibold text-gray-500 block">Detail Type:</span>
+                                <span class="font-bold text-gray-800">ITEM</span>
+                            </div>
+                            <div class="p-2 bg-white rounded-lg border">
+                                <span class="font-semibold text-gray-500 block">Department:</span>
+                                <span class="font-bold text-gray-800">Infrastructure Department</span>
+                            </div>
+                        </div>
+
+                        <div class="p-2 bg-yellow-100 rounded-lg border border-yellow-300 mt-4">
+                            <span class="font-semibold text-gray-800 block mb-1">Items Requested:</span>
+                            <ul class="list-disc list-inside ml-2 space-y-1 text-sm">
+                                <li>(Item 1) 100 bags of Portland Cement, Type I (Qty: 100)</li>
+                                <li>(Item 2) Safety Helmets, Hard Plastic, Yellow (Qty: 25)</li>
+                            </ul>
+                        </div>
+                        <div class="p-2 bg-green-100 rounded-lg border border-green-300">
+                            <span class="font-semibold text-gray-800 block mb-1">Status:</span>
+                            <span class="font-bold text-green-700">SAVED & PENDING APPROVAL (Workflow Initiated)</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            sampleContentDiv.innerHTML = sampleDataHtml;
+            sampleModal.style.display = 'flex';
+        }
+
+        /**
+         * Function to show a message modal (Only for Order, Inventory).
+         */
+        function showModalGuide(forumName) {
+            modalTitle.textContent = `${forumName} Documentation`;
+            let content = '';
+
+            content = `<p class="text-left font-semibold">The detailed instructions for filling out the **${forumName} Forum** are currently pending. Please provide the required information to populate this section.</p>`;
+
+            modalMessage.innerHTML = content;
+            messageModal.style.display = 'flex';
+        }
+
+        // Function to hide the message modal
+        function hideModalGuide() {
+            messageModal.style.display = 'none';
+        }
+
+        // Function to reset the application to the start
+        function resetApp() {
+            processContainerDiv.classList.add('opacity-0');
+            subQuestionDiv.classList.add('opacity-0');
+            assetQuestionDiv.classList.add('opacity-0');
+            hideModalGuide();
+            // Also hide the new sample modal just in case
+            sampleModal.style.display = 'none';
+            
+            actionButtonsDiv.classList.add('hidden');
+            actionHeading.classList.add('hidden');
+
+            mrfStep = 1; // Reset MRF guide step
+            reqStep = 1; // Reset REQUISITION guide step
+            
+            setTimeout(() => {
+                processContainerDiv.classList.add('hidden');
+                subQuestionDiv.classList.add('hidden');
+                assetQuestionDiv.classList.add('hidden');
+                initialQuestionDiv.classList.remove('hidden');
+                setTimeout(() => {
+                    initialQuestionDiv.classList.remove('opacity-0');
+                }, 300); // Faster hide
+            }, 300); // Faster hide
+        }
+    </script>
+</body>
+</html>
